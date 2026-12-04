@@ -131,12 +131,12 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
         <div className="mb-8 flex justify-center">
             <div className="flex items-center space-x-3">
               <div className={`flex items-center ${currentStep >= 1 ? "text-slate-600" : "text-gray-400"}`}>
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold border-2 ${currentStep >= 1 ? "bg-slate-600 text-white" : "bg-white"}`}>1</div>
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold border-2 ${currentStep >= 1 ? "bg-slate-600 text-white" : "bg-white dark:bg-[#14171c]"}`}>1</div>
                 <span className="ml-2 font-medium hidden sm:inline">音声準備</span>
               </div>
               <div className={`w-12 h-0.5 ${currentStep >= 2 ? "bg-slate-600" : "bg-gray-300"}`}></div>
               <div className={`flex items-center ${currentStep >= 2 ? "text-slate-600" : "text-gray-400"}`}>
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold border-2 ${currentStep >= 2 ? "bg-slate-600 text-white" : "bg-white"}`}>2</div>
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold border-2 ${currentStep >= 2 ? "bg-slate-600 text-white" : "bg-white dark:bg-[#14171c]"}`}>2</div>
                 <span className="ml-2 font-medium hidden sm:inline">分割保存</span>
               </div>
             </div>
@@ -144,7 +144,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
 
         {error && <div className="mb-6 p-4 bg-red-50 text-red-800 rounded-xl">{error}</div>}
 
-        <div className="bg-white rounded-2xl shadow-lg p-8 mb-10">
+        <div className="bg-white dark:bg-[#14171c] rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-gray-200 p-8 mb-10">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
               <FileText className="w-6 h-6" />
@@ -154,7 +154,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
           {!selectedFile ? (
             <>
               <RecordingPanel onRecorded={handleFileSelect} onRecordingStateChange={handleRecordingStateChange} onSegmentsStateChange={handleSegmentsStateChange} />
-              <div className="mt-6 border-t pt-6">
+              <div className="mt-6 border-t border-gray-200 pt-6">
                 <FileUpload onFileSelect={handleFileSelect} onFilesSelect={handleFilesSelect} disabled={isPending} />
                 <p className="text-sm text-gray-500 mt-2 text-center"> 投入先（NotebookLM 200MB / Muse 25MB）の上限を超えるファイルは自動分割されます</p>
               </div>
@@ -174,7 +174,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
         </div>
 
         {selectedFile && (
-          <div className="bg-white rounded-2xl shadow-lg p-8">
+          <div className="bg-white dark:bg-[#14171c] rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-gray-200 p-8">
             <h2 className="text-2xl font-bold mb-6">2. 分割保存</h2>
             <SplitStep
               splitFiles={splitFiles}

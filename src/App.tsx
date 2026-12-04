@@ -1,14 +1,13 @@
 ﻿import { useState, useCallback } from "react";
 import { SplitWorkflowPage } from "./pages/SplitWorkflowPage";
 import { HeroSection } from "./components/HeroSection";
-import { 
-  Heart
-} from "lucide-react";
+import { useTheme } from "./hooks/useTheme";
 
 function App() {
   const [currentPage, setCurrentPage] = useState<"transcribe" | "split">("transcribe");
   const [isRecording, setIsRecording] = useState(false);
   const [hasUnsavedData, setHasUnsavedData] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const handleStepStateChange = useCallback((state: any) => {
     const has = !!state?.hasSplitFiles;
@@ -29,12 +28,14 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:bg-none dark:bg-[#0c0e12]">
       {/* Hero Section - Always visible */}
       <HeroSection 
         currentPage={currentPage} 
         onPageChange={navigateWithConfirm}
         isRecording={isRecording}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {/* Main Content */}
@@ -46,7 +47,7 @@ function App() {
       </main>
 
       {/* Simple Footer */}
-      <footer className="bg-gray-900 py-12">
+      <footer className="bg-gray-900 dark:bg-[#0a0c10] py-12">
         <div className="max-w-4xl mx-auto text-center px-6">
           <a
             href="https://github.com/harry2480/chopper"
@@ -59,9 +60,6 @@ function App() {
             </svg>
             <span className="font-medium">GitHub リポジトリ</span>
           </a>
-          <p className="text-gray-500 mt-4 text-sm">
-            Made with <Heart className="w-4 h-4 inline text-red-500 mx-1" /> for NotebookLM users
-          </p>
         </div>
       </footer>
     </div>

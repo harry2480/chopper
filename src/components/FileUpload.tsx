@@ -85,10 +85,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onFilesSel
   return (
     <div
       className={cn(
-        "relative border-2 border-dashed rounded-3xl p-16 text-center transition-all duration-300 cursor-pointer",
+        "group relative border-2 border-dashed rounded-3xl p-16 text-center transition-all duration-300 cursor-pointer",
         isDragging 
           ? "border-slate-400 bg-gradient-to-br from-slate-100 to-blue-100 scale-[1.02]" 
-          : "border-gray-300 hover:border-slate-300 bg-gradient-to-br from-white to-gray-50 hover:from-slate-50 hover:to-blue-50",
+          // ホバーは枠線を明るくするだけ。背景の色を変えるのはドラッグ中だけにする
+          : "border-gray-300 hover:border-slate-400 dark:hover:border-[#5b667a] bg-gradient-to-br from-white dark:from-[#14171c] to-gray-50",
         disabled && "opacity-50 cursor-not-allowed"
       )}
       onDragOver={handleDragOver}
@@ -120,21 +121,21 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onFilesSel
         <p className="text-sm text-gray-500 mb-2">複数ファイルをまとめて選択できます</p>
       )}
       <p className="text-lg text-gray-600 mb-8">
-        または <span className="font-semibold bg-gradient-to-r from-slate-600 to-blue-600 bg-clip-text text-transparent">クリックして選択</span>
+        または <span className="font-semibold bg-gradient-to-r from-slate-600 to-blue-600 bg-clip-text text-transparent decoration-blue-600/60 underline-offset-4 group-hover:underline">クリックして選択</span>
       </p>
       
-      <div className="flex items-center justify-center space-x-6">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <div className="flex items-center space-x-2 px-4 py-2 bg-gray-100 rounded-full">
           <FileAudio className="w-5 h-5 text-gray-600" />
-          <span className="text-sm font-medium text-gray-700">MP3・WAV・M4A</span>
+          <span className="text-sm font-medium text-gray-700 whitespace-nowrap">.mp3 .wav .m4a</span>
         </div>
         <div className="flex items-center space-x-2 px-4 py-2 bg-gray-100 rounded-full">
           <Music className="w-5 h-5 text-gray-600" />
-          <span className="text-sm font-medium text-gray-700">OGG・WebM</span>
+          <span className="text-sm font-medium text-gray-700 whitespace-nowrap">.ogg .webm</span>
         </div>
         <div className="flex items-center space-x-2 px-4 py-2 bg-gray-100 rounded-full">
           <Video className="w-5 h-5 text-gray-600" />
-          <span className="text-sm font-medium text-gray-700">MP4・MOV・AVI</span>
+          <span className="text-sm font-medium text-gray-700 whitespace-nowrap">.mp4 .mov .avi</span>
         </div>
       </div>
 

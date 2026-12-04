@@ -431,7 +431,8 @@ export const RecordingPanel: React.FC<Props> = ({
 
       ctx.clearRect(0, 0, cssWidth, cssHeight);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#475569"; // slate-600
+      // 背景に合わせて線の色を変える（ライト: slate-600 / ダーク: 明るめのスレート）
+      ctx.strokeStyle = document.documentElement.classList.contains("dark") ? "#8c9bb0" : "#475569";
       ctx.beginPath();
 
       let peak = 0;
@@ -489,7 +490,7 @@ export const RecordingPanel: React.FC<Props> = ({
             <div className="w-full max-w-md">
               <canvas
                 ref={canvasRef}
-                className={`w-full h-24 rounded-lg border bg-white ${
+                className={`w-full h-24 rounded-lg border bg-white dark:bg-[#14171c] ${
                   silent ? "border-amber-300" : "border-gray-200"
                 }`}
               />
@@ -526,7 +527,7 @@ export const RecordingPanel: React.FC<Props> = ({
                 disabled={isFinalizing}
                 className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   source === "system"
-                    ? "bg-white text-slate-700 shadow"
+                    ? "bg-white dark:bg-[#3a4150] text-slate-700 shadow"
                     : "text-gray-500 hover:text-gray-700"
                 }`}
               >
@@ -538,7 +539,7 @@ export const RecordingPanel: React.FC<Props> = ({
                 disabled={isFinalizing}
                 className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   source === "mic"
-                    ? "bg-white text-slate-700 shadow"
+                    ? "bg-white dark:bg-[#3a4150] text-slate-700 shadow"
                     : "text-gray-500 hover:text-gray-700"
                 }`}
               >
