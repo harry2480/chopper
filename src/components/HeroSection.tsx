@@ -75,15 +75,15 @@ export const HeroSection: React.FC<Props> = ({
                 NotebookLM用音声分割ツール
               </h1>
               <p className="text-xl text-white/90 mb-10 max-w-2xl mx-auto">
-                200MBを超える音声ファイルを最適なサイズに自動分割。<br />
-                アップロードや録音から、すぐに NotebookLM へ。
+                音声ファイルを投入先に合わせたサイズに自動分割。<br />
+                NotebookLM（200MB）にも Muse（25MB）にも、すぐに。
               </p>
               
               <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
                 <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
                   <div className="text-3xl mb-3"></div>
-                  <h3 className="text-lg font-semibold mb-2">自動分割で200MB制限をクリア</h3>
-                  <p className="text-sm text-white/80">大きな音声ファイルを200MB以下に自動的に分割。NotebookLMへの投入がスムーズになります。</p>
+                  <h3 className="text-lg font-semibold mb-2">自動分割でサイズ制限をクリア</h3>
+                  <p className="text-sm text-white/80">NotebookLM 向けは200MB以下、Muse 向けは25MB以下に自動的に分割。投入がスムーズになります。</p>
                 </div>
                 
                 <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">

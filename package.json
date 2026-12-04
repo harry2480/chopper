@@ -1,9 +1,9 @@
 {
-  "name": "audio-split-for-notebooklm",
+  "name": "chopper",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "NotebookLM用音声分割ツール - 大きな音声ファイルを200MB以下に自動分割",
+  "description": "NotebookLM用音声分割ツール - 大きな音声ファイルを200MB（NotebookLM）・25MB（Muse）以下に自動分割",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

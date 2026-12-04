@@ -2,6 +2,7 @@
 import { Download, Loader2, AlertCircle, CheckCircle, Scissors, Clock, XCircle } from "lucide-react";
 import type { SplitFile } from "../DownloadList";
 import { ProgressBar } from "../ProgressBar";
+import { SPLIT_TARGETS, loadSplitTarget, saveSplitTarget, type SplitTargetId } from "../../constants/splitTargets";
 
 type FileStatus = {
   name: string;
@@ -15,7 +16,7 @@ interface SplitStepProps {
   onDownloadSplit?: (file: SplitFile) => void;
   onDownloadAllSplits?: () => void;
   onSplitCompleted?: (files: SplitFile[]) => void;
-  splitAudio?: (file: File | Blob, mode: "size" | "count", options: { maxSize? : number; count?: number }) => Promise<Blob[]>;
+  splitAudio?: (file: File | Blob, mode: "size" | "count", options: { maxSize?: number; limitBytes?: number; count?: number }) => Promise<Blob[]>;
   selectedFile?: File;
   // 複数ファイルを順番に処理する場合に指定（selectedFile より優先）
   selectedFiles?: File[];
@@ -44,6 +45,8 @@ export function SplitStep({
   const [currentIndex, setCurrentIndex] = useState(0);
   // OFF: 複数に分割された時だけ「1_」「2_」を付ける。ON: 1ファイルでも常に付ける。
   const [alwaysNumber, setAlwaysNumber] = useState(false);
+  const [targetId, setTargetId] = useState<SplitTargetId>(loadSplitTarget);
+  const target = SPLIT_TARGETS[targetId];
   const processingRef = useRef(false);
 
   const files = selectedFiles ?? (selectedFile ? [selectedFile] : []);
@@ -99,8 +102,7 @@ export function SplitStep({
           : "分割の準備中..."));
 
         try {
-          const maxSizeMB = 195;
-          const blobs = await splitAudio(file, "size", { maxSize: maxSizeMB });
+          const blobs = await splitAudio(file, "size", { maxSize: target.targetMB, limitBytes: target.limitBytes });
           if (blobs.length === 0) throw new Error("出力ファイルが生成されませんでした");
 
           const originalNameWithoutExt = file.name.replace(/\.[^/.]+$/, "");
@@ -153,10 +155,31 @@ export function SplitStep({
       {!hasCompleted && !isProcessing && (
         <div className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50">
           <p className="text-gray-600 mb-4 text-center">
-            {isBatch
-              ? `${files.length}件のファイルを NotebookLM 用に最適化（200MB以下に分割）しますか？`
-              : "ファイルを NotebookLM 用に最適化（200MB以下に分割）しますか？"}
+            {isBatch ? `${files.length}件のファイルを` : "ファイルを"}
+            {` ${target.label} 用に最適化（${target.limitLabel}以下に分割）しますか？`}
           </p>
+          {/* ネイティブのラジオボタンにして、矢印キーでの選択とタブ移動1回を標準動作で得る */}
+          <fieldset className="inline-flex rounded-xl border border-gray-300 bg-white p-1 mb-4">
+            <legend className="sr-only">分割先</legend>
+            {Object.values(SPLIT_TARGETS).map((t) => (
+              <label
+                key={t.id}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-400 ${
+                  targetId === t.id ? "bg-slate-600 text-white" : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="split-target"
+                  value={t.id}
+                  checked={targetId === t.id}
+                  onChange={() => { setTargetId(t.id); saveSplitTarget(t.id); }}
+                  className="sr-only"
+                />
+                {t.label}（{t.limitLabel}）
+              </label>
+            ))}
+          </fieldset>
           <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer mb-6">
             <input
               type="checkbox"
@@ -265,7 +288,7 @@ export function SplitStep({
 
             <div className="p-4 bg-emerald-100 border border-emerald-300 rounded-xl">
               <p className="text-sm text-emerald-800 text-center">
-                <strong> 次のステップ:</strong> 保存したファイルを <strong>NotebookLM</strong> にドラッグ＆ドロップして読み込ませてください。
+                <strong> 次のステップ:</strong> 保存したファイルを <strong>{target.label}</strong> にドラッグ＆ドロップして読み込ませてください。
               </p>
             </div>
           </div>

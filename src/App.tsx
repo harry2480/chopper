@@ -49,7 +49,7 @@ function App() {
       <footer className="bg-gray-900 py-12">
         <div className="max-w-4xl mx-auto text-center px-6">
           <a
-            href="https://github.com/harry2480/AudioSplitForNotebookLM"
+            href="https://github.com/harry2480/chopper"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center text-gray-400 hover:text-white transition-colors"
