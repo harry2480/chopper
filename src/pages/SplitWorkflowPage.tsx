@@ -156,7 +156,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
               <RecordingPanel onRecorded={handleFileSelect} onRecordingStateChange={handleRecordingStateChange} onSegmentsStateChange={handleSegmentsStateChange} />
               <div className="mt-6 border-t pt-6">
                 <FileUpload onFileSelect={handleFileSelect} onFilesSelect={handleFilesSelect} disabled={isPending} />
-                <p className="text-sm text-gray-500 mt-2 text-center"> 200MB以上のファイルは自動分割されます</p>
+                <p className="text-sm text-gray-500 mt-2 text-center"> 投入先（NotebookLM 200MB / Muse 25MB）の上限を超えるファイルは自動分割されます</p>
               </div>
             </>
           ) : (

@@ -5,6 +5,82 @@ import { splitAudioFile } from '../utils/audioSplitter';
 import { getFFmpeg } from '../utils/ffmpegLoader';
 import { convertToMp3, isMp3 } from '../utils/mp3Converter';
 
+// 入力を時間で numParts 等分し、各パートを -c copy で切り出す。
+const cutIntoParts = async (
+  ffmpeg: FFmpeg,
+  inputFileName: string,
+  extension: string,
+  duration: number,
+  numParts: number,
+  mimeType: string,
+  progressStart: number,
+  onProgress: (progress: number) => void,
+): Promise<Blob[]> => {
+  const results: Blob[] = [];
+  const partDuration = duration / numParts;
+  console.log('Splitting into', numParts, 'parts of', partDuration, 'seconds each');
+
+  for (let i = 0; i < numParts; i++) {
+    const outputFile = `output_${i + 1}.${extension}`;
+    const startTime = i * partDuration;
+    const endTime = Math.min((i + 1) * partDuration, duration);
+    const actualDuration = endTime - startTime;
+    if (actualDuration <= 0) continue;
+
+    try {
+      await ffmpeg.exec([
+        '-i', inputFileName,
+        '-ss', startTime.toString(),
+        '-t', actualDuration.toString(),
+        '-c', 'copy',
+        '-avoid_negative_ts', 'make_zero',
+        '-y',
+        outputFile
+      ]);
+
+      const data = await ffmpeg.readFile(outputFile);
+      await ffmpeg.deleteFile(outputFile).catch(() => {});
+      const dataArray = new Uint8Array(data as ArrayBuffer);
+      if (dataArray.byteLength > 0) {
+        results.push(new Blob([dataArray], { type: mimeType }));
+        console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
+        onProgress(progressStart + (i + 1) / numParts * (100 - progressStart));
+      }
+    } catch (error) {
+      console.error(`Error creating part ${i + 1}:`, error);
+    }
+  }
+  return results;
+};
+
+// サイズ指定の分割。-c copy は時間で切るため VBR 等で目安を超えることがあり、
+// 上限 (limitBytes) を超えたパートがあれば個数を増やして切り直す。
+const MAX_SPLIT_ATTEMPTS = 5;
+const splitBySize = async (
+  ffmpeg: FFmpeg,
+  inputFileName: string,
+  extension: string,
+  duration: number,
+  fileSize: number,
+  maxSizeMB: number,
+  limitBytes: number,
+  mimeType: string,
+  progressStart: number,
+  onProgress: (progress: number) => void,
+): Promise<Blob[]> => {
+  let numParts = Math.max(1, Math.ceil(fileSize / (maxSizeMB * 1024 * 1024)));
+  for (let attempt = 1; attempt <= MAX_SPLIT_ATTEMPTS; attempt++) {
+    const parts = await cutIntoParts(ffmpeg, inputFileName, extension, duration, numParts, mimeType, progressStart, onProgress);
+    const largest = parts.reduce((max, b) => Math.max(max, b.size), 0);
+    if (parts.length === 0 || largest <= limitBytes) return parts;
+
+    const next = Math.max(numParts + 1, Math.ceil(numParts * largest / (limitBytes * 0.95)));
+    console.warn(`Part of ${largest} bytes exceeds limit ${limitBytes}; retrying with ${next} parts`);
+    numParts = next;
+  }
+  throw new Error(`${(limitBytes / 1000 / 1000).toFixed(0)}MB以下に分割できませんでした`);
+};
+
 export const useFFmpeg = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -87,7 +163,7 @@ export const useFFmpeg = () => {
   const splitAudio = useCallback(async (
     file: File | Blob,
     mode: 'size' | 'count',
-    options: { maxSize?: number; count?: number }
+    options: { maxSize?: number; limitBytes?: number; count?: number }
   ): Promise<Blob[]> => {
     setIsLoading(true);
     setProgress(0);
@@ -118,264 +194,67 @@ export const useFFmpeg = () => {
       }
     }
 
-    // 以降の FFmpeg 進捗は分割フェーズ（40-100%）として扱う。
-    progressRangeRef.current = workingFile === file ? { start: 0, end: 100 } : { start: 40, end: 100 };
+    // 以降の FFmpeg 進捗は分割フェーズとして扱う。
+    const progressStart = workingFile === file ? 0 : 40;
+    progressRangeRef.current = { start: progressStart, end: 100 };
 
-    // Check if it's an MP3 or other compressed format
+    const limitBytes = options.limitBytes ?? Infinity;
     const fileName = workingFile instanceof File ? workingFile.name : 'audio';
-    const isMP3 = fileName.toLowerCase().endsWith('.mp3') || workingFile.type === 'audio/mpeg';
-    const isMp4 = fileName.toLowerCase().endsWith('.mp4') || workingFile.type === 'audio/mp4';
-    
-    console.log('Split request:', { fileName, isMP3, isMp4, fileType: file.type, fileSize: file.size });
-    
-    // For MP3 and other compressed formats, use FFmpeg directly
-    if (isMP3 || isMp4) {
-      console.log('MP3/MP4 detected, using FFmpeg directly');
-      // 失敗時も入力を MEMFS から消せるよう try の外で保持する
-      let cleanupFFmpeg: FFmpeg | null = null;
-      const inputFileName = 'input' + fileName.substring(fileName.lastIndexOf('.'));
-      try {
-        const ffmpeg = await loadFFmpeg();
-        cleanupFFmpeg = ffmpeg;
-        const extension = fileName.substring(fileName.lastIndexOf('.') + 1);
+    const lowerName = fileName.toLowerCase();
+    const isWav = lowerName.endsWith('.wav');
+    const isSmallFile = workingFile.size < 100 * 1024 * 1024;
 
-        console.log('Writing file to FFmpeg:', inputFileName);
-        await ffmpeg.writeFile(inputFileName, await fetchFile(workingFile));
+    console.log('Split request:', { fileName, fileType: file.type, fileSize: file.size, mode, options });
 
-        console.log('Getting audio duration...');
-        const duration = await getDuration(ffmpeg, inputFileName);
-        console.log('Audio duration:', duration, 'seconds');
-
-        const results: Blob[] = [];
-
-        if (mode === 'size' && options.maxSize) {
-          const maxSizeBytes = options.maxSize * 1024 * 1024;
-          const fileSize = workingFile.size;
-          const numParts = Math.ceil(fileSize / maxSizeBytes);
-          const partDuration = duration / numParts;
-
-          console.log('Splitting into', numParts, 'parts');
-
-          for (let i = 0; i < numParts; i++) {
-            const outputFile = `output_${i + 1}.${extension}`;
-            const startTime = i * partDuration;
-            const endTime = Math.min((i + 1) * partDuration, duration);
-            const actualDuration = endTime - startTime;
-
-            if (actualDuration > 0) {
-              try {
-                await ffmpeg.exec([
-                  '-i', inputFileName,
-                  '-ss', startTime.toString(),
-                  '-t', actualDuration.toString(),
-                  '-c', 'copy',
-                  '-avoid_negative_ts', 'make_zero',
-                  '-y',
-                  outputFile
-                ]);
-
-                const data = await ffmpeg.readFile(outputFile);
-                await ffmpeg.deleteFile(outputFile).catch(() => {});
-                const dataArray = new Uint8Array(data as ArrayBuffer);
-                if (dataArray.byteLength > 0) {
-                  results.push(new Blob([dataArray], { type: workingFile.type }));
-                  console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
-                  setProgress(40 + (i + 1) / numParts * 60);
-                }
-              } catch (error) {
-                console.error(`Error creating part ${i + 1}:`, error);
-              }
-            }
-          }
-        } else if (mode === 'count' && options.count) {
-          const numParts = options.count;
-          const partDuration = duration / numParts;
-
-          console.log('Splitting into', numParts, 'parts');
-
-          for (let i = 0; i < numParts; i++) {
-            const outputFile = `output_${i + 1}.${extension}`;
-            const startTime = i * partDuration;
-            const endTime = Math.min((i + 1) * partDuration, duration);
-            const actualDuration = endTime - startTime;
-
-            if (actualDuration > 0) {
-              try {
-                await ffmpeg.exec([
-                  '-i', inputFileName,
-                  '-ss', startTime.toString(),
-                  '-t', actualDuration.toString(),
-                  '-c', 'copy',
-                  '-avoid_negative_ts', 'make_zero',
-                  '-y',
-                  outputFile
-                ]);
-
-                const data = await ffmpeg.readFile(outputFile);
-                await ffmpeg.deleteFile(outputFile).catch(() => {});
-                const dataArray = new Uint8Array(data as ArrayBuffer);
-                if (dataArray.byteLength > 0) {
-                  results.push(new Blob([dataArray], { type: workingFile.type }));
-                  console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
-                  setProgress(40 + (i + 1) / numParts * 60);
-                }
-              } catch (error) {
-                console.error(`Error creating part ${i + 1}:`, error);
-              }
-            }
-          }
-        }
-
-        console.log('FFmpeg split completed, total parts:', results.length);
-        setIsLoading(false);
-        return results;
-      } catch (ffmpegError) {
-        console.error('FFmpeg error:', ffmpegError);
-        setIsLoading(false);
-        throw ffmpegError;
-      } finally {
-        // 連続処理（複数ファイル）でメモリFSに残らないよう、成功・失敗どちらでも入力を削除
-        await cleanupFFmpeg?.deleteFile(inputFileName).catch(() => {});
-      }
-    }
-    
-    // For WAV and other uncompressed formats, try Web Audio API first
-    // BUT only if file size is small enough to avoid memory crashes (Error Code 5)
-    const isSmallFile = (workingFile instanceof File || workingFile instanceof Blob) && workingFile.size < 100 * 1024 * 1024;
-    const isWav = (workingFile instanceof File ? workingFile.name : '').toLowerCase().endsWith('.wav');
-
+    // 小さい WAV は Web Audio API で分割する（大きいとメモリ不足でクラッシュするため FFmpeg へ）
     if (isSmallFile && isWav) {
       try {
         console.log('Using Web Audio API...');
         const result = await splitAudioFile(workingFile, mode, options, (progress) => {
-          console.log('Split progress:', progress);
           setProgress(progress);
         });
-
-        console.log('Web Audio API split completed:', result.length, 'parts');
-        setIsLoading(false);
-        return result;
+        const largest = result.reduce((max, b) => Math.max(max, b.size), 0);
+        if (mode !== 'size' || largest <= limitBytes) {
+          console.log('Web Audio API split completed:', result.length, 'parts');
+          setIsLoading(false);
+          return result;
+        }
+        console.warn(`Web Audio part of ${largest} bytes exceeds limit ${limitBytes}, falling back to FFmpeg`);
       } catch (webAudioError) {
         console.warn('Web Audio API failed, trying FFmpeg.wasm...', webAudioError);
-        // Fall through to FFmpeg
       }
-    } else {
-      console.log(`Skipping Web Audio API (size: ${((workingFile instanceof Blob ? workingFile.size : 0) / 1024 / 1024).toFixed(1)}MB, wav: ${isWav}) to prevent memory crash (Error Code 5)`);
     }
 
     // 失敗時も入力を MEMFS から消せるよう try の外で保持する
     let cleanupFFmpeg: FFmpeg | null = null;
-    const fileNameForFFmpeg = workingFile instanceof File ? workingFile.name : 'audio.wav';
-    const inputFileName = 'input' + fileNameForFFmpeg.substring(fileNameForFFmpeg.lastIndexOf('.'));
+    const dotIndex = fileName.lastIndexOf('.');
+    const extension = dotIndex >= 0 ? fileName.substring(dotIndex + 1) : (workingFile.type === 'audio/mpeg' ? 'mp3' : 'wav');
+    const inputFileName = `input.${extension}`;
     try {
-      // Use FFmpeg directly for larger files or compressed formats
-      console.log('Using FFmpeg.wasm directly for stability...');
       const ffmpeg = await loadFFmpeg();
       cleanupFFmpeg = ffmpeg;
-      console.log('FFmpeg loaded successfully');
-
-      const extension = fileNameForFFmpeg.substring(fileNameForFFmpeg.lastIndexOf('.') + 1);
 
       console.log('Writing file to FFmpeg:', inputFileName);
       await ffmpeg.writeFile(inputFileName, await fetchFile(workingFile));
 
-      // Get actual duration
-      console.log('Getting audio duration...');
       const duration = await getDuration(ffmpeg, inputFileName);
       console.log('Audio duration:', duration, 'seconds');
 
-      const results: Blob[] = [];
-
+      let results: Blob[] = [];
       if (mode === 'size' && options.maxSize) {
-        const maxSizeBytes = options.maxSize * 1024 * 1024;
-        const fileSize = workingFile.size;
-        const numParts = Math.ceil(fileSize / maxSizeBytes);
-        const partDuration = duration / numParts;
-
-        console.log('Splitting into', numParts, 'parts of', partDuration, 'seconds each');
-
-        for (let i = 0; i < numParts; i++) {
-          const outputFile = `output_${i + 1}.${extension}`;
-          const startTime = i * partDuration;
-          const endTime = Math.min((i + 1) * partDuration, duration);
-          const actualDuration = endTime - startTime;
-
-          console.log(`Part ${i + 1}: ${startTime}s to ${endTime}s (${actualDuration}s)`);
-
-          if (actualDuration > 0) {
-            try {
-              await ffmpeg.exec([
-                '-i', inputFileName,
-                '-ss', startTime.toString(),
-                '-t', actualDuration.toString(),
-                '-c', 'copy',
-                '-avoid_negative_ts', 'make_zero',
-                '-y',
-                outputFile
-              ]);
-
-              const data = await ffmpeg.readFile(outputFile);
-              await ffmpeg.deleteFile(outputFile).catch(() => {});
-              const dataArray = new Uint8Array(data as ArrayBuffer);
-              if (dataArray.byteLength > 0) {
-                results.push(new Blob([dataArray], { type: workingFile.type }));
-                console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
-                setProgress(40 + (i + 1) / numParts * 60);
-              }
-            } catch (error) {
-              console.error(`Error creating part ${i + 1}:`, error);
-            }
-          }
-        }
+        results = await splitBySize(ffmpeg, inputFileName, extension, duration, workingFile.size, options.maxSize, limitBytes, workingFile.type, progressStart, setProgress);
       } else if (mode === 'count' && options.count) {
-        const numParts = options.count;
-        const partDuration = duration / numParts;
-
-        console.log('Splitting into', numParts, 'parts of', partDuration, 'seconds each');
-
-        for (let i = 0; i < numParts; i++) {
-          const outputFile = `output_${i + 1}.${extension}`;
-          const startTime = i * partDuration;
-          const endTime = Math.min((i + 1) * partDuration, duration);
-          const actualDuration = endTime - startTime;
-
-          console.log(`Part ${i + 1}: ${startTime}s to ${endTime}s (${actualDuration}s)`);
-
-          if (actualDuration > 0) {
-            try {
-              await ffmpeg.exec([
-                '-i', inputFileName,
-                '-ss', startTime.toString(),
-                '-t', actualDuration.toString(),
-                '-c', 'copy',
-                '-avoid_negative_ts', 'make_zero',
-                '-y',
-                outputFile
-              ]);
-
-              const data = await ffmpeg.readFile(outputFile);
-              await ffmpeg.deleteFile(outputFile).catch(() => {});
-              const dataArray = new Uint8Array(data as ArrayBuffer);
-              if (dataArray.byteLength > 0) {
-                results.push(new Blob([dataArray], { type: workingFile.type }));
-                console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
-                setProgress(40 + (i + 1) / numParts * 60);
-              }
-            } catch (error) {
-              console.error(`Error creating part ${i + 1}:`, error);
-            }
-          }
-        }
+        results = await cutIntoParts(ffmpeg, inputFileName, extension, duration, options.count, workingFile.type, progressStart, setProgress);
       }
 
       console.log('FFmpeg split completed, total parts:', results.length);
       setIsLoading(false);
       return results;
     } catch (ffmpegError) {
-      console.error('Both Web Audio API and FFmpeg.wasm failed:', ffmpegError);
+      console.error('FFmpeg split failed:', ffmpegError);
       setIsLoading(false);
       const ffmpegErrorMessage = ffmpegError instanceof Error ? ffmpegError.message : String(ffmpegError);
-      throw new Error(`音声ファイルの分割に失敗しました。ブラウザがサポートしていない可能性があります。\nエラー: ${ffmpegErrorMessage}`);
+      throw new Error(`音声ファイルの分割に失敗しました。\nエラー: ${ffmpegErrorMessage}`);
     } finally {
       // 連続処理（複数ファイル）でメモリFSに残らないよう、成功・失敗どちらでも入力を削除
       await cleanupFFmpeg?.deleteFile(inputFileName).catch(() => {});
