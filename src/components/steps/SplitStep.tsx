@@ -158,22 +158,28 @@ export function SplitStep({
             {isBatch ? `${files.length}件のファイルを` : "ファイルを"}
             {` ${target.label} 用に最適化（${target.limitLabel}以下に分割）しますか？`}
           </p>
-          <div role="radiogroup" aria-label="分割先" className="inline-flex rounded-xl border border-gray-300 bg-white p-1 mb-4">
+          {/* ネイティブのラジオボタンにして、矢印キーでの選択とタブ移動1回を標準動作で得る */}
+          <fieldset className="inline-flex rounded-xl border border-gray-300 bg-white p-1 mb-4">
+            <legend className="sr-only">分割先</legend>
             {Object.values(SPLIT_TARGETS).map((t) => (
-              <button
+              <label
                 key={t.id}
-                type="button"
-                role="radio"
-                aria-checked={targetId === t.id}
-                onClick={() => { setTargetId(t.id); saveSplitTarget(t.id); }}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-400 ${
                   targetId === t.id ? "bg-slate-600 text-white" : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
+                <input
+                  type="radio"
+                  name="split-target"
+                  value={t.id}
+                  checked={targetId === t.id}
+                  onChange={() => { setTargetId(t.id); saveSplitTarget(t.id); }}
+                  className="sr-only"
+                />
                 {t.label}（{t.limitLabel}）
-              </button>
+              </label>
             ))}
-          </div>
+          </fieldset>
           <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer mb-6">
             <input
               type="checkbox"

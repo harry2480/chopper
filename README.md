@@ -26,8 +26,13 @@ The in-browser splitter is optimized for files up to a few hundred MB. For multi
 2. Run the helper:
 
 ```bash
+# NotebookLM 向け（約 195MiB ごと）
 node tools/split_large.js /path/to/largefile.mp4 195
+# Muse 向け（約 22MiB ごと。25MiB は 26,214,400 バイトで Muse の上限 25,000,000 バイトを超えるため 25 は指定しない）
+node tools/split_large.js /path/to/largefile.mp4 22
 ```
+
+The size argument (in MiB) is only a target: the helper does not check the sizes of the output files, so verify them before uploading.
 
 This will create a `<basename>_split` directory with parts sized approximately to the specified maximum (in MB). The helper uses native `ffmpeg` and can handle multi-GB inputs without loading the entire file into browser memory.
 

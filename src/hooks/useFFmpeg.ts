@@ -27,8 +27,9 @@ const cutIntoParts = async (
     const actualDuration = endTime - startTime;
     if (actualDuration <= 0) continue;
 
+    // 1パートでも欠けると音声の一部が失われるため、失敗したら分割全体を失敗にする
     try {
-      await ffmpeg.exec([
+      const exitCode = await ffmpeg.exec([
         '-i', inputFileName,
         '-ss', startTime.toString(),
         '-t', actualDuration.toString(),
@@ -37,17 +38,15 @@ const cutIntoParts = async (
         '-y',
         outputFile
       ]);
+      if (exitCode !== 0) throw new Error(`パート${i + 1}の切り出しに失敗しました (exit ${exitCode})`);
 
-      const data = await ffmpeg.readFile(outputFile);
+      const dataArray = new Uint8Array(await ffmpeg.readFile(outputFile) as ArrayBuffer);
+      if (dataArray.byteLength === 0) throw new Error(`パート${i + 1}が空でした`);
+      results.push(new Blob([dataArray], { type: mimeType }));
+      console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
+      onProgress(progressStart + (i + 1) / numParts * (100 - progressStart));
+    } finally {
       await ffmpeg.deleteFile(outputFile).catch(() => {});
-      const dataArray = new Uint8Array(data as ArrayBuffer);
-      if (dataArray.byteLength > 0) {
-        results.push(new Blob([dataArray], { type: mimeType }));
-        console.log(`Part ${i + 1} created, size:`, dataArray.byteLength);
-        onProgress(progressStart + (i + 1) / numParts * (100 - progressStart));
-      }
-    } catch (error) {
-      console.error(`Error creating part ${i + 1}:`, error);
     }
   }
   return results;
