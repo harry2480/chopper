@@ -159,7 +159,7 @@ export function SplitStep({
             {` ${target.label} 用に最適化（${target.limitLabel}以下に分割）しますか？`}
           </p>
           {/* ネイティブのラジオボタンにして、矢印キーでの選択とタブ移動1回を標準動作で得る */}
-          <fieldset className="inline-flex rounded-xl border border-gray-300 bg-white p-1 mb-4">
+          <fieldset className="inline-flex rounded-xl border border-gray-300 bg-white dark:bg-[#14171c] p-1 mb-4">
             <legend className="sr-only">分割先</legend>
             {Object.values(SPLIT_TARGETS).map((t) => (
               <label
@@ -243,7 +243,7 @@ export function SplitStep({
             <h3 className="text-xl font-bold text-green-800">分割が完了しました</h3>
           </div>
           
-          <div className="bg-white/80 rounded-xl p-6 border border-green-300 mb-8 text-center">
+          <div className="bg-white/80 dark:bg-[#14171c]/80 rounded-xl p-6 border border-green-300 mb-8 text-center">
             <div className="text-3xl font-bold text-green-600 mb-1">{localSplitFiles.length}</div>
             <div className="text-sm text-green-700">分割後のファイル数</div>
           </div>

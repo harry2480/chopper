@@ -1,21 +1,26 @@
 ﻿import React from "react";
-import { Home } from "lucide-react";
+import { Home, Moon, Sun } from "lucide-react";
+import type { Theme } from "../hooks/useTheme";
 
 type Props = {
   currentPage: "transcribe" | "split";
   onPageChange: (page: "transcribe" | "split") => void;
   isRecording?: boolean;
+  theme: Theme;
+  onToggleTheme: () => void;
 };
 
 export const HeroSection: React.FC<Props> = ({ 
   currentPage: _currentPage, 
   onPageChange: _onPageChange,
-  isRecording = false
+  isRecording = false,
+  theme,
+  onToggleTheme,
 }) => {
   return (
     <>
       {/* Compact Header - always visible */}
-      <div className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-200">
+      <div className="fixed top-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0f1115]/92 backdrop-blur-sm border-b border-gray-200">
         <div className="w-full px-4 sm:px-6 py-3">
           <div className="flex items-center justify-between">
             {/* Logo - Left Edge */}
@@ -39,13 +44,22 @@ export const HeroSection: React.FC<Props> = ({
                 </div>
               )}
               <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={theme === "dark" ? "ライト表示に切り替え" : "ダーク表示に切り替え"}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 transition-colors text-sm font-medium"
+              >
+                {theme === "dark" ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+                <span className="hidden sm:inline">{theme === "dark" ? "ライト" : "ダーク"}</span>
+              </button>
+              <button
                 onClick={() => !isRecording && _onPageChange("transcribe")}
                 disabled={isRecording}
                 className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm font-medium shadow-sm ${
                   isRecording 
                     ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                     : _currentPage === "transcribe"
-                    ? "bg-blue-600 text-white hover:bg-blue-700"
+                    ? "bg-blue-600 dark:bg-blue-700 text-white hover:bg-blue-700 dark:hover:bg-blue-800"
                     : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                 }`}
               >
@@ -59,9 +73,9 @@ export const HeroSection: React.FC<Props> = ({
 
       {/* Main Hero Section */}
       {_currentPage === "transcribe" && (
-        <div className="bg-gradient-to-r from-slate-600 to-slate-600 py-12 pt-28">
+        <div className="bg-gradient-to-r from-slate-600 to-slate-600 dark:from-[#161c26] dark:to-[#161c26] py-12 pt-28">
           <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center text-white">
+            <div className="text-center text-white dark:text-[#cfd4db]">
               <div className="flex items-center justify-center mb-6">
                 <img
                   src={import.meta.env.BASE_URL + "icon.png"}
