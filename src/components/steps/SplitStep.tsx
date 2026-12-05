@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from "react";
-import { Download, Loader2, AlertCircle, CheckCircle, Scissors, Clock, XCircle } from "lucide-react";
+import { Download, Loader2, RotateCcw, AlertCircle, CheckCircle, Scissors, Clock, XCircle } from "lucide-react";
 import type { SplitFile } from "../DownloadList";
 import { ProgressBar } from "../ProgressBar";
 import { SPLIT_TARGETS, loadSplitTarget, saveSplitTarget, type SplitTargetId } from "../../constants/splitTargets";
@@ -15,6 +15,8 @@ interface SplitStepProps {
   splitFiles: SplitFile[];
   onDownloadSplit?: (file: SplitFile) => void;
   onDownloadAllSplits?: () => void;
+  // 保存後に次の音声へ進むため、最初の画面に戻す
+  onStartOver?: () => void;
   onSplitCompleted?: (files: SplitFile[]) => void;
   splitAudio?: (file: File | Blob, mode: "size" | "count", options: { maxSize?: number; limitBytes?: number; count?: number }) => Promise<Blob[]>;
   selectedFile?: File;
@@ -28,6 +30,7 @@ export function SplitStep({
   splitFiles, 
   onDownloadSplit,
   onDownloadAllSplits,
+  onStartOver,
   onSplitCompleted,
   splitAudio,
   selectedFile,
@@ -291,6 +294,19 @@ export function SplitStep({
                 <strong> 次のステップ:</strong> 保存したファイルを <strong>{target.label}</strong> にドラッグ＆ドロップして読み込ませてください。
               </p>
             </div>
+
+            {onStartOver && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={onStartOver}
+                  className="px-6 py-3 bg-slate-600 text-white rounded-xl hover:bg-slate-700 transition-colors font-bold shadow-md flex items-center gap-2"
+                >
+                  <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                  次の音声を分割する
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

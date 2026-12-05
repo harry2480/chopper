@@ -67,9 +67,9 @@ export class RecordingIndicator {
   // Update page title
   private static updateTitle(isRecording: boolean): void {
     if (isRecording) {
-      document.title = '🔴 録音中 - 爆速議事録';
+      document.title = '🔴 録音中 - chopper';
     } else {
-      document.title = this.originalTitle || '爆速議事録';
+      document.title = this.originalTitle || 'chopper';
     }
   }
   

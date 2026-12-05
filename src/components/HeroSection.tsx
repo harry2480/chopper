@@ -27,12 +27,12 @@ export const HeroSection: React.FC<Props> = ({
             <div className="flex items-center">
               <img
                 src={import.meta.env.BASE_URL + "icon.png"}
-                alt="NotebookLM用音声分割ツール アイコン"
+                alt="chopper アイコン"
                 className="w-8 h-8 drop-shadow-sm mr-3"
                 loading="eager"
                 decoding="async"
               />
-              <span className="text-lg font-bold text-gray-900">NotebookLM用音声分割ツール</span>
+              <span className="text-lg font-bold text-gray-900">chopper</span>
             </div>
 
             {/* Navigation Buttons - Right Edge */}
@@ -86,7 +86,7 @@ export const HeroSection: React.FC<Props> = ({
                 />
               </div>
               <h1 className="text-3xl md:text-5xl font-bold mb-6">
-                NotebookLM用音声分割ツール
+                chopper
               </h1>
               <p className="text-xl text-white/90 mb-10 max-w-2xl mx-auto">
                 音声ファイルを投入先に合わせたサイズに自動分割。<br />
