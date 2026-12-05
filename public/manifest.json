@@ -1,6 +1,6 @@
 {
-  "name": "爆速議事録",
-  "short_name": "爆速議事録",
+  "name": "chopper",
+  "short_name": "chopper",
   "description": "オンラインミーティングから議事録まで3ステップで完了",
   "start_url": ".",
   "scope": ".",

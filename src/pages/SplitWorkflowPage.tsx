@@ -1,4 +1,4 @@
-﻿import { useState, useCallback, useEffect, useTransition } from "react";
+﻿import { useState, useCallback, useEffect, useRef, useTransition } from "react";
 import { FileUpload } from "../components/FileUpload";
 import { SplitStep } from "../components/steps/SplitStep";
 import { type SplitFile } from "../components/DownloadList";
@@ -11,6 +11,10 @@ import { RecordingPanel } from "../components/RecordingPanel";
 import { RecordingIndicator } from "../utils/recordingIndicator";
 
 type Props = {
+  // 最初の画面に戻す（保存していない分割データがあれば親で確認する）
+  onStartOver?: () => void;
+  // 「次の音声を分割する」で作り直されたときに、ファイルのドロップ領域を画面中央に表示する
+  scrollToUploadOnMount?: boolean;
   onRecordingStateChange?: (isActive: boolean) => void;
   onStepStateChange?: (stepState: {
     hasFile: boolean;
@@ -18,7 +22,7 @@ type Props = {
   }) => void;
 };
 
-export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }: Props) {
+export function SplitWorkflowPage({ onStartOver, scrollToUploadOnMount, onRecordingStateChange, onStepStateChange }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const selectedFile = selectedFiles[0] ?? null;
   const [isPending, startTransition] = useTransition();
@@ -27,6 +31,16 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
   const [isRecordingActive, setIsRecordingActive] = useState<boolean>(false);
   // 分割中に選択を変えると、旧ループの結果が新しい選択に混入し FFmpeg も並行実行されるため禁止する
   const [isSplitting, setIsSplitting] = useState(false);
+  // 一度でも保存したら、ページ移動やリロード時の「データが失われます」確認を出さない
+  const [isSaved, setIsSaved] = useState(false);
+  const hasUnsavedSplits = splitFiles.length > 0 && !isSaved;
+  const uploadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollToUploadOnMount) uploadRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [scrollToUploadOnMount]);
+
+  useEffect(() => { setIsSaved(false); }, [splitFiles]);
 
   const handleRecordingStateChange = (isActive: boolean) => {
     setIsRecordingActive(isActive);
@@ -43,9 +57,9 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
   useEffect(() => {
     onStepStateChange?.({
       hasFile: !!selectedFile,
-      hasSplitFiles: splitFiles.length > 0
+      hasSplitFiles: hasUnsavedSplits
     });
-  }, [selectedFile, splitFiles.length, onStepStateChange]);
+  }, [selectedFile, hasUnsavedSplits, onStepStateChange]);
 
   const cleanupSplitFiles = useCallback(() => {
     setSplitFiles(currentFiles => {
@@ -90,7 +104,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
     setSelectedFiles(files);
   }, [cleanupSplitFiles]);
 
-  const handleDownload = useCallback((file: SplitFile) => { downloadFile(file); }, []);
+  const handleDownload = useCallback((file: SplitFile) => { downloadFile(file); setIsSaved(true); }, []);
   const handleDownloadAll = useCallback(async () => {
     // splitFilesがあれば実行できるように条件を緩和
     if (splitFiles && splitFiles.length > 0) {
@@ -103,6 +117,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
           : (selectedFile?.name || splitFiles[0].originalFileName || 'audio_split');
         console.log('Using fileName for ZIP:', fileName);
         await downloadAllAsZip(splitFiles, fileName);
+        setIsSaved(true);
       } catch (error) {
         console.error('Error in handleDownloadAll:', error);
         setError('ZIP保存に失敗しました: ' + (error instanceof Error ? error.message : String(error)));
@@ -115,13 +130,13 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isRecordingActive || splitFiles.length > 0) {
+      if (isRecordingActive || hasUnsavedSplits) {
         event.preventDefault(); return "データが失われます。";
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isRecordingActive, splitFiles.length]);
+  }, [isRecordingActive, hasUnsavedSplits]);
 
   const currentStep = !selectedFile ? 1 : (splitFiles.length === 0 ? 1 : 2);
 
@@ -144,7 +159,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
 
         {error && <div className="mb-6 p-4 bg-red-50 text-red-800 rounded-xl">{error}</div>}
 
-        <div className="bg-white dark:bg-[#14171c] rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-gray-200 p-8 mb-10">
+        <div className="bg-white dark:bg-[#14171c] rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-gray-200 p-8">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
               <FileText className="w-6 h-6" />
@@ -154,7 +169,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
           {!selectedFile ? (
             <>
               <RecordingPanel onRecorded={handleFileSelect} onRecordingStateChange={handleRecordingStateChange} onSegmentsStateChange={handleSegmentsStateChange} />
-              <div className="mt-6 border-t border-gray-200 pt-6">
+              <div ref={uploadRef} className="mt-6 border-t border-gray-200 pt-6">
                 <FileUpload onFileSelect={handleFileSelect} onFilesSelect={handleFilesSelect} disabled={isPending} />
                 <p className="text-sm text-gray-500 mt-2 text-center"> 投入先（NotebookLM 200MB / Muse 25MB）の上限を超えるファイルは自動分割されます</p>
               </div>
@@ -168,13 +183,13 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
                   </li>
                 ))}
               </ul>
-              <button onClick={() => { setSelectedFiles([]); setSplitFiles([]); setError(null); }} disabled={isSplitting} className="flex-shrink-0 text-green-700 underline hover:text-green-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline">変更する</button>
+              <button onClick={() => { setSelectedFiles([]); setSplitFiles([]); setError(null); }} disabled={isSplitting} className="flex-shrink-0 text-green-700 underline hover:text-green-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline">別の音声を選ぶ</button>
             </div>
           )}
         </div>
 
         {selectedFile && (
-          <div className="bg-white dark:bg-[#14171c] rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-gray-200 p-8">
+          <div className="bg-white dark:bg-[#14171c] rounded-2xl shadow-lg dark:shadow-none dark:border dark:border-gray-200 p-8 mt-10">
             <h2 className="text-2xl font-bold mb-6">2. 分割保存</h2>
             <SplitStep
               splitFiles={splitFiles}
@@ -184,6 +199,7 @@ export function SplitWorkflowPage({ onRecordingStateChange, onStepStateChange }:
               progress={progress}
               onDownloadSplit={handleDownload} 
               onDownloadAllSplits={handleDownloadAll}
+              onStartOver={onStartOver}
               onSplitCompleted={(files) => {
                 console.log('Split completed, updating parent state:', files.length, 'files');
                 setSplitFiles(files);

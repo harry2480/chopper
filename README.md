@@ -1,4 +1,4 @@
-﻿# NotebookLM用音声分割ツール
+﻿# chopper
 
 ## 概要
 

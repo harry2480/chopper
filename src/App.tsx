@@ -4,7 +4,7 @@ import { HeroSection } from "./components/HeroSection";
 import { useTheme } from "./hooks/useTheme";
 
 function App() {
-  const [currentPage, setCurrentPage] = useState<"transcribe" | "split">("transcribe");
+  const [currentPage] = useState<"transcribe" | "split">("transcribe");
   const [isRecording, setIsRecording] = useState(false);
   const [hasUnsavedData, setHasUnsavedData] = useState(false);
   const { theme, toggleTheme } = useTheme();
@@ -14,40 +14,49 @@ function App() {
     setHasUnsavedData(has);
   }, []);
 
-  const navigateWithConfirm = (next: "transcribe" | "split") => {
-    if (currentPage === next) return;
+  // 分割ページの key を変えて作り直し、選択ファイル・分割結果・エラー表示をまとめて初期状態に戻す
+  const [workflowKey, setWorkflowKey] = useState(0);
+  // "top": ホームボタン（ページ最上部へ）、"upload": 次の音声へ（ドロップ領域へ。続けて処理するときにスクロールを挟まない）
+  const [startOverTarget, setStartOverTarget] = useState<"top" | "upload">("top");
+  const startOver = useCallback((target: "top" | "upload" = "top") => {
     if (isRecording) {
-      alert("録音中はページ移動できません。録音を停止してください。");
+      alert("録音中は最初に戻れません。録音を停止してください。");
       return;
     }
     if (hasUnsavedData) {
-      const ok = window.confirm("分割したデータが失われます。本当に移動しますか？");
+      const ok = window.confirm("保存していない分割データが失われます。最初に戻りますか？");
       if (!ok) return;
     }
-    setCurrentPage(next);
-  };
+    setHasUnsavedData(false);
+    setStartOverTarget(target);
+    setWorkflowKey(k => k + 1);
+    if (target === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [isRecording, hasUnsavedData]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:bg-none dark:bg-[#0c0e12]">
       {/* Hero Section - Always visible */}
       <HeroSection 
         currentPage={currentPage} 
-        onPageChange={navigateWithConfirm}
+        onPageChange={() => startOver("top")}
         isRecording={isRecording}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
 
       {/* Main Content */}
-      <main className="pb-20">
+      <main className="pb-4">
         <SplitWorkflowPage 
+          key={workflowKey}
+          onStartOver={() => startOver("upload")}
+          scrollToUploadOnMount={workflowKey > 0 && startOverTarget === "upload"}
           onRecordingStateChange={setIsRecording}
           onStepStateChange={handleStepStateChange}
         />
       </main>
 
       {/* Simple Footer */}
-      <footer className="bg-gray-900 dark:bg-[#0a0c10] py-12">
+      <footer className="bg-gray-900 dark:bg-[#0a0c10] py-5">
         <div className="max-w-4xl mx-auto text-center px-6">
           <a
             href="https://github.com/harry2480/chopper"
